@@ -59,7 +59,7 @@
     "@playwright/test": "^1.57.0",
     "@types/fs-extra": "^11.0.4",
     "@types/mocha": "*",
-    "@types/node": "*",
+    "@types/node": "^18",
     "@types/serve-handler": "^6.1.4",
     "@types/sockjs": "^0.3.36",
     "esbuild": "^0.28.0",
