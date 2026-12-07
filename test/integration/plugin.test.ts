@@ -1,5 +1,5 @@
 // @ts-check
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 import assert from 'assert';
 import { installSync, removeSync } from 'install-optional';
@@ -58,25 +58,16 @@ test('plugin', async ({ page }) => {
 
   // start at 0
   await page.waitForSelector('div#root');
-  let html = await page.$eval('div#text', (e) => e.innerHTML);
+  const html = await page.$eval('div#text', (e) => e.innerHTML);
   assert.equal(html, '0');
 
   // replace with 1
-  fs.writeFile(path.join(tmp, 'client.tsx'), clientReplace('1'), 'utf8');
-  await page.waitForNavigation();
-  await page.waitForSelector('div#root');
-  html = await page.$eval('div#text', (e) => e.innerHTML);
-  assert.equal(html, '1', 'page reloaded');
+  await fs.writeFile(path.join(tmp, 'client.tsx'), clientReplace('1'), 'utf8');
+  await expect(page.locator('div#text')).toHaveText('1'); // page reloaded
 
   // replace with error
-  try {
-    await page.$eval('iframe', (e) => e);
-    assert.ok(false, 'frame found'); // not executed
-  } catch (err) {
-    assert.ok(err, 'frame not found');
-  }
-  fs.writeFile(path.join(tmp, 'client.tsx'), clientReplace('{'), 'utf8');
-  await page.waitForSelector('iframe'); // frame found
-  html = await page.$eval('div#text', (e) => e.innerHTML);
-  assert.equal(html, '1', 'page not reloaded');
+  await expect(page.locator('iframe')).toHaveCount(0); // frame not found
+  await fs.writeFile(path.join(tmp, 'client.tsx'), clientReplace('{'), 'utf8');
+  await expect(page.locator('iframe')).toBeVisible(); // frame found
+  await expect(page.locator('div#text')).toHaveText('1'); // page not reloaded
 });
