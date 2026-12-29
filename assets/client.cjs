@@ -9,6 +9,9 @@
 
   function onLoad() {
     if (!window.SockJS || !window.ReactErrorOverlay) return;
+    // every bundle carries this banner and each script load calls here: start once per page
+    if (window.__esbuildDevServerStarted) return;
+    window.__esbuildDevServerStarted = true;
 
     var SockJS = window.SockJS;
     var reo = window.ReactErrorOverlay;

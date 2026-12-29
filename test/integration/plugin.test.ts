@@ -1,5 +1,6 @@
 // @ts-check
-import { test } from '@playwright/test';
+/// <reference lib="dom" />
+import { expect, test } from '@playwright/test';
 
 import assert from 'assert';
 import { installSync, removeSync } from 'install-optional';
@@ -58,25 +59,79 @@ test('plugin', async ({ page }) => {
 
   // start at 0
   await page.waitForSelector('div#root');
-  let html = await page.$eval('div#text', (e) => e.innerHTML);
+  const html = await page.$eval('div#text', (e) => e.innerHTML);
   assert.equal(html, '0');
 
   // replace with 1
-  fs.writeFile(path.join(tmp, 'client.tsx'), clientReplace('1'), 'utf8');
-  await page.waitForNavigation();
-  await page.waitForSelector('div#root');
-  html = await page.$eval('div#text', (e) => e.innerHTML);
-  assert.equal(html, '1', 'page reloaded');
+  await fs.writeFile(path.join(tmp, 'client.tsx'), clientReplace('1'), 'utf8');
+  await expect(page.locator('div#text')).toHaveText('1'); // page reloaded
 
   // replace with error
-  try {
-    await page.$eval('iframe', (e) => e);
-    assert.ok(false, 'frame found'); // not executed
-  } catch (err) {
-    assert.ok(err, 'frame not found');
-  }
-  fs.writeFile(path.join(tmp, 'client.tsx'), clientReplace('{'), 'utf8');
-  await page.waitForSelector('iframe'); // frame found
-  html = await page.$eval('div#text', (e) => e.innerHTML);
-  assert.equal(html, '1', 'page not reloaded');
+  await expect(page.locator('iframe')).toHaveCount(0); // frame not found
+  await fs.writeFile(path.join(tmp, 'client.tsx'), clientReplace('{'), 'utf8');
+  await expect(page.locator('iframe')).toBeVisible(); // frame found
+  await expect(page.locator('div#text')).toHaveText('1'); // page not reloaded
+});
+
+test('plugin starts the client once when the page loads two bundles', async ({ page }) => {
+  await context.dispose();
+  await terminator.terminate();
+  await fs.copy(path.join(tmp, 'client.tsx'), path.join(tmp, 'second.tsx'));
+  context = await esbuild.context({
+    absWorkingDir: tmp,
+    entryPoints: { bundle: 'client.tsx', second: 'second.tsx' },
+    bundle: true,
+    outdir: 'public/js',
+    plugins: [
+      devServer({
+        public: path.join(tmp, 'public'),
+        port: PORT,
+        beforeListen: (server) => {
+          terminator = createHttpTerminator({ server });
+        },
+      }),
+    ],
+  });
+  await context.rebuild();
+  await context.watch();
+  const index = path.join(tmp, 'public', 'index.html');
+  const html = await fs.readFile(index, 'utf8');
+  await fs.writeFile(index, html.replace('</body>', '<script type="module" src="/js/second.js"></script></body>'), 'utf8');
+
+  // count in the page, per document: network requests also come from reloads that a rebuild triggers
+  // (context.watch() runs an initial build after it resolves), which are not extra starts
+  await page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>;
+    w.__sockjsStarts = 0;
+    w.__libraryLoads = 0;
+    let sockjs: unknown;
+    Object.defineProperty(window, 'SockJS', {
+      configurable: true,
+      get: () => sockjs,
+      set: (value: new (...args: unknown[]) => unknown) => {
+        sockjs = new Proxy(value, {
+          construct(target, args, newTarget) {
+            (w.__sockjsStarts as number)++;
+            return Reflect.construct(target, args, newTarget);
+          },
+        });
+      },
+    });
+    // each bundle loads both libraries; the start decision runs in the last load handler
+    document.addEventListener(
+      'load',
+      (e) => {
+        const src = (e.target as HTMLScriptElement).src || '';
+        if (src.includes('cdn.jsdelivr.net')) (w.__libraryLoads as number)++;
+      },
+      true
+    );
+  });
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`http://127.0.0.1:${PORT}`);
+  await page.waitForFunction(() => (window as unknown as Record<string, number>).__libraryLoads === 4);
+  // load events dispatch capture listeners before the script's own handler; this runs after the dispatch
+  assert.equal(await page.evaluate(() => (window as unknown as Record<string, number>).__sockjsStarts), 1);
+  assert.deepEqual(errors, []);
 });

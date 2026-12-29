@@ -1,5 +1,11 @@
 # Changelog
 
+## [4.2.18] - 2026-12-28
+
+### Fixed
+
+- The browser client starts once per page. A page that loads more than one bundle built with the plugin used to start the error overlay and the live-reload connection once per bundle, which could throw "Already listening" and leave the overlay unreliable.
+
 ## [4.2.16] - 2026-11-18
 
 ### Changed
