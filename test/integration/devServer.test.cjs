@@ -6,6 +6,7 @@ const path = require('path');
 const esbuild = require('esbuild');
 const { createHttpTerminator } = require('http-terminator');
 const { safeRmSync } = require('fs-remove-compat');
+const WebSocket = require('ws');
 const { default: plugin, client } = require('esbuild-plugin-dev-server');
 
 const ENDPOINT = '/__open-stack-frame-in-editor';
@@ -97,34 +98,36 @@ describe('dev server', () => {
     assert.ok(!client().includes('__EDITOR_ENDPOINT__'));
   });
 
-  describe('build results over sockjs', () => {
-    // sockjs xhr polling: the first poll opens the session ("o"), later polls carry "a[...]" frames.
-    async function openSession() {
-      const session = `s${Date.now()}`;
-      const open = await request('POST', `/esbuild/000/${session}/xhr`);
-      assert.equal(open.body, 'o\n');
-      return session;
+  describe('build results over websocket', () => {
+    async function openSocket() {
+      const socket = new WebSocket(`ws://127.0.0.1:${PORT}/esbuild`);
+      const message = new Promise((resolve, reject) => {
+        socket.on('message', (data) => resolve(JSON.parse(data.toString())));
+        socket.on('error', reject);
+      });
+      await new Promise((resolve, reject) => {
+        socket.on('open', resolve);
+        socket.on('error', reject);
+      });
+      return { socket, message };
     }
 
     it('pushes a successful build', async () => {
-      const session = await openSession();
-      const poll = request('POST', `/esbuild/000/${session}/xhr`);
+      const { socket, message } = await openSocket();
       await context.rebuild();
-      const frame = (await poll).body;
-      assert.ok(frame.startsWith('a['));
-      assert.deepEqual(JSON.parse(JSON.parse(frame.slice(1))[0]).errors, []);
+      assert.deepEqual((await message).errors, []);
+      socket.close();
     });
 
     it('pushes a failed build with its errors', async () => {
-      const session = await openSession();
-      const poll = request('POST', `/esbuild/000/${session}/xhr`);
+      const { socket, message } = await openSocket();
       fs.writeFileSync(path.join(ROOT, 'entry.js'), 'const = ;');
       await context.rebuild().then(
         () => assert.fail('expected build failure'),
         () => {}
       );
-      const result = JSON.parse(JSON.parse((await poll).body.slice(1))[0]);
-      assert.equal(result.errors.length, 1);
+      assert.equal((await message).errors.length, 1);
+      socket.close();
     });
   });
 

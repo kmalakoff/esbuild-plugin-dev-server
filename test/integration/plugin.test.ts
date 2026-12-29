@@ -102,22 +102,16 @@ test('plugin starts the client once when the page loads two bundles', async ({ p
   // (context.watch() runs an initial build after it resolves), which are not extra starts
   await page.addInitScript(() => {
     const w = window as unknown as Record<string, unknown>;
-    w.__sockjsStarts = 0;
+    w.__socketStarts = 0;
     w.__libraryLoads = 0;
-    let sockjs: unknown;
-    Object.defineProperty(window, 'SockJS', {
-      configurable: true,
-      get: () => sockjs,
-      set: (value: new (...args: unknown[]) => unknown) => {
-        sockjs = new Proxy(value, {
-          construct(target, args, newTarget) {
-            (w.__sockjsStarts as number)++;
-            return Reflect.construct(target, args, newTarget);
-          },
-        });
+    const NativeWebSocket = window.WebSocket;
+    window.WebSocket = new Proxy(NativeWebSocket, {
+      construct(target, args, newTarget) {
+        (w.__socketStarts as number)++;
+        return Reflect.construct(target, args, newTarget);
       },
     });
-    // each bundle loads both libraries; the start decision runs in the last load handler
+    // each bundle loads the overlay library; the start decision runs in the last load handler
     document.addEventListener(
       'load',
       (e) => {
@@ -130,8 +124,8 @@ test('plugin starts the client once when the page loads two bundles', async ({ p
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`http://127.0.0.1:${PORT}`);
-  await page.waitForFunction(() => (window as unknown as Record<string, number>).__libraryLoads === 4);
+  await page.waitForFunction(() => (window as unknown as Record<string, number>).__libraryLoads === 2);
   // load events dispatch capture listeners before the script's own handler; this runs after the dispatch
-  assert.equal(await page.evaluate(() => (window as unknown as Record<string, number>).__sockjsStarts), 1);
+  assert.equal(await page.evaluate(() => (window as unknown as Record<string, number>).__socketStarts), 1);
   assert.deepEqual(errors, []);
 });

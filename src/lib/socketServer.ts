@@ -1,29 +1,15 @@
 import type { Server } from 'http';
-import SockJS from 'sockjs';
-
-interface Connection {
-  write(data: string): void;
-  on(event: 'close', callback: () => void): void;
-}
+import { WebSocket, WebSocketServer } from 'ws';
 
 export default function socketServer(server: Server) {
-  const connections: Connection[] = [];
-  const sockjs = SockJS.createServer({
-    prefix: '/esbuild',
-    log: () => {
-      /* silent */
-    },
-  });
-  sockjs.installHandlers(server);
-  sockjs.on('connection', (connection) => {
-    const conn = connection as Connection;
-    connections.push(conn);
-    conn.on('close', () => connections.splice(connections.indexOf(conn), 1));
-  });
+  const wss = new WebSocketServer({ server, path: '/esbuild' });
+  // a socket error is followed by close, which removes the client from wss.clients
+  wss.on('connection', (socket) => socket.on('error', () => {}));
 
   return function write(result: unknown): void {
-    connections.forEach((res) => {
-      res.write(JSON.stringify(result));
+    const message = JSON.stringify(result);
+    wss.clients.forEach((client) => {
+      if (client.readyState === WebSocket.OPEN) client.send(message);
     });
   };
 }

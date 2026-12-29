@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.3.0] - 2026-12-28
+
+### Changed
+
+- Live reload and build errors now travel over a WebSocket: the server uses `ws` and the page uses the browser's built-in `WebSocket`. The `/esbuild` path, the message format (the esbuild build result as JSON), the reload on success and the error overlay on failure are unchanged. The page no longer loads the SockJS client script from the CDN.
+- `sockjs` is removed, which clears its `websocket-driver` and `uuid` security advisories from the runtime dependency tree. A page can no longer fall back to HTTP polling where WebSockets are blocked.
+
 ## [4.2.18] - 2026-12-28
 
 ### Fixed

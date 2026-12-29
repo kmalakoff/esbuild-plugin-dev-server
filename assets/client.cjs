@@ -8,12 +8,11 @@
   }
 
   function onLoad() {
-    if (!window.SockJS || !window.ReactErrorOverlay) return;
+    if (!window.ReactErrorOverlay) return;
     // every bundle carries this banner and each script load calls here: start once per page
     if (window.__esbuildDevServerStarted) return;
     window.__esbuildDevServerStarted = true;
 
-    var SockJS = window.SockJS;
     var reo = window.ReactErrorOverlay;
     var launchEditorEndpoint = '__EDITOR_ENDPOINT__';
 
@@ -41,7 +40,7 @@
 
     // listen for build results
     var origin = window.location.origin.replace(/\/+$/, '');
-    var connection = new SockJS(`${origin}/esbuild`);
+    var connection = new WebSocket(`${origin.replace(/^http/, 'ws')}/esbuild`);
     connection.onmessage = (event) => {
       var result = JSON.parse(event.data);
       if (result.errors.length) return reo.reportBuildError(errorMessage(result.errors[0]));
@@ -51,6 +50,5 @@
 
   window.process = window.process || {};
   window.process.env = window.process.env || 'development'; // react-error-overlay expects process
-  loadScript('https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js', onLoad);
   loadScript('https://cdn.jsdelivr.net/npm/react-error-overlay@6.0.9/lib/index.min.js', onLoad);
 })();
