@@ -22,7 +22,7 @@ esbuild.build({
 });
 ```
 
-The plugin serves `public` on port 3000 and displays build errors in the browser. When used with an esbuild watch or rebuild workflow, it reloads clients after builds. The example above performs one build. Pass `public` and `port` to change the directory or port.
+The plugin serves `public` on port 3000 and displays build errors in the browser. When used with an esbuild watch or rebuild workflow, it reloads clients after builds. The example above performs one build. Pass `public` and `port` to change the directory or port. Pass `https` (Node `https.ServerOptions`, for example `{ key, cert }` read from PEM files) to serve over HTTPS; live reload then uses `wss` on the same port.
 
 ## Examples
 

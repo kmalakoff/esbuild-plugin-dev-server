@@ -1,5 +1,11 @@
 # Changelog
 
+## [4.4.0] - 2026-12-28
+
+### Added
+
+- `https` option: pass Node `https.ServerOptions` (such as `key` and `cert`) to serve over HTTPS. Live reload connects over `wss` on the same port. Thanks to rwbaskette for the original proposal (#91).
+
 ## [4.3.0] - 2026-12-28
 
 ### Changed

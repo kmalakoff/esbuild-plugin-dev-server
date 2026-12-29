@@ -71,6 +71,7 @@
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
     "rimraf": "^6.1.2",
+    "selfsigned": "^5.5.0",
     "ts-dev-stack": "*",
     "tsds-config": "*"
   },
