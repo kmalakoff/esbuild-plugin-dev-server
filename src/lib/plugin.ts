@@ -4,8 +4,8 @@ import { createServer as createHttpsServer } from 'https';
 import staticHandler from 'serve-handler';
 import type { Options } from '../types.ts';
 import client from './client.ts';
-import editorMiddleware from './editorMiddleware.ts';
-import socketServer from './socketServer.ts';
+import editorMiddleware from './editor-middleware.ts';
+import socketServer from './socket-server.ts';
 
 export default (options: Options = {}): Plugin => {
   const port = options.port || process.env.PORT || 3000;

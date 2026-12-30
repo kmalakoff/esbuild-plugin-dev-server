@@ -17,17 +17,19 @@ const HTTPS_PORT = 5003;
 const ROOT = path.join(__dirname, '..', '..', '.tmp', `dev-server-${process.pid}`);
 const STUB = path.join(__dirname, '..', 'lib', 'editor-stub.cjs');
 
-function waitFor(what, check) {
-  const deadline = Date.now() + 15000;
-  return new Promise((resolve, reject) => {
-    (function poll() {
-      Promise.resolve(check()).then((value) => {
-        if (value) return resolve(value);
-        if (Date.now() > deadline) return reject(new Error(`timed out waiting for ${what}`));
-        setTimeout(poll, 25);
-      }, reject);
-    })();
-  });
+// Repeats `check` until it returns a value. `undefined` means "not yet"; a throw fails at once.
+// No time limit: the run's kill timer bounds a stuck wait, and the printed `what` names it.
+async function waitFor(what, check) {
+  let announced = false;
+  for (;;) {
+    const value = await check();
+    if (value !== undefined) return value;
+    if (!announced) {
+      announced = true;
+      console.log(`    waiting for ${what}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
 }
 
 function request(method, urlPath, onResponse) {
@@ -141,7 +143,7 @@ describe('dev server', () => {
       process.env.REACT_EDITOR = 'node';
       const res = await request('GET', `${ENDPOINT}?fileName=${encodeURIComponent(STUB)}&lineNumber=3&colNumber=2`);
       assert.equal(res.status, 200);
-      await waitFor('editor stub to run', () => fs.existsSync(marker));
+      await waitFor('editor stub to run', () => (fs.existsSync(marker) ? true : undefined));
     });
 
     it('passes the line and column to the editor', async () => {
@@ -150,7 +152,7 @@ describe('dev server', () => {
       process.env.LAUNCH_EDITOR = 'node';
       const res = await request('GET', `${ENDPOINT}?fileName=${encodeURIComponent(STUB)}&lineNumber=3&colNumber=2`);
       assert.equal(res.status, 200);
-      await waitFor('editor stub to run', () => fs.existsSync(marker));
+      await waitFor('editor stub to run', () => (fs.existsSync(marker) ? true : undefined));
       assert.deepEqual(JSON.parse(fs.readFileSync(marker, 'utf8')), ['3', '2']);
     });
 
@@ -161,7 +163,7 @@ describe('dev server', () => {
       process.env.LAUNCH_EDITOR = 'node';
       const res = await request('GET', `${ENDPOINT}?fileName=${encodeURIComponent(STUB)}`);
       assert.equal(res.status, 200);
-      await waitFor('editor stub to run', () => fs.existsSync(marker));
+      await waitFor('editor stub to run', () => (fs.existsSync(marker) ? true : undefined));
       assert.deepEqual(JSON.parse(fs.readFileSync(marker, 'utf8')), ['1', '1']);
     });
 
@@ -172,7 +174,7 @@ describe('dev server', () => {
       process.env.LAUNCH_EDITOR = 'node';
       const res = await request('GET', `${ENDPOINT}?fileName=${encodeURIComponent(STUB)}&lineNumber=3&colNumber=-7`);
       assert.equal(res.status, 200);
-      await waitFor('editor stub to run', () => fs.existsSync(marker));
+      await waitFor('editor stub to run', () => (fs.existsSync(marker) ? true : undefined));
       assert.deepEqual(JSON.parse(fs.readFileSync(marker, 'utf8')), ['3', '1']);
     });
 
@@ -191,7 +193,12 @@ describe('dev server', () => {
       try {
         const res = await request('GET', `${ENDPOINT}?fileName=${encodeURIComponent(STUB)}&lineNumber=3&colNumber=2`);
         assert.equal(res.status, 200);
-        await new Promise((resolve) => setTimeout(resolve, 1500));
+        // The launch decision runs before the response, so a launching request sent after it proves the first had its chance.
+        const control = path.join(ROOT, 'launched-control.json');
+        process.env.EDITOR_STUB_MARKER = control;
+        process.env.REACT_EDITOR = 'node';
+        assert.equal((await request('GET', `${ENDPOINT}?fileName=${encodeURIComponent(STUB)}&lineNumber=3&colNumber=2`)).status, 200);
+        await waitFor('editor stub to run', () => (fs.existsSync(control) ? true : undefined));
         assert.ok(!fs.existsSync(marker));
       } finally {
         process.env[PATH_KEY] = before;
@@ -337,7 +344,7 @@ describe('dev server over https', () => {
       process.env.REACT_EDITOR = 'node';
       const res = await httpsRequest(`${ENDPOINT}?fileName=${encodeURIComponent(STUB)}&lineNumber=3&colNumber=2`);
       assert.equal(res.status, 200);
-      await waitFor('editor stub to run', () => fs.existsSync(marker));
+      await waitFor('editor stub to run', () => (fs.existsSync(marker) ? true : undefined));
     });
   });
 

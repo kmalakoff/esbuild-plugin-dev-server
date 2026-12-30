@@ -46,8 +46,8 @@
     "prepublishOnly": "tsds validate",
     "test": "npm run test:browser && npm run test:node",
     "test:browser": "tsds link && npx playwright test test/integration/plugin.test.ts test/exports/import.test.ts test/exports/import.test.mjs && tsds unlink",
-    "test:engines": "npm run build && npm run test:browser && nvu engines tsds test:node --no-timeouts test/exports/require.test.cjs test/integration/devServer.test.cjs",
-    "test:node": "tsds test:node --no-timeouts test/exports/require.test.cjs test/integration/devServer.test.cjs",
+    "test:engines": "npm run build && npm run test:browser && nvu engines tsds test:node --no-timeouts test/exports/require.test.cjs test/integration/dev-server.test.cjs",
+    "test:node": "tsds test:node --no-timeouts test/exports/require.test.cjs test/integration/dev-server.test.cjs",
     "version": "tsds version"
   },
   "dependencies": {

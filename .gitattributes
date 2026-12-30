@@ -1,0 +1,5 @@
+# Check out every text file with LF on every OS; git detects binaries and leaves them alone.
+* text=auto eol=lf
+# Fixtures are byte-exact pins; git must never convert their line endings at checkout.
+test/fixtures/** -text
+test/data/** -text
